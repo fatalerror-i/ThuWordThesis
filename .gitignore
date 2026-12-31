@@ -1,0 +1,31 @@
+# 编辑器与系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# 本地环境
+.env
+.env.*
+
+# Word / Office 临时与锁文件
+~$*
+*.tmp
+*.temp
+*.asd
+
+# 构建产物
+/output/*
+
+# 参考文件
+/references/*

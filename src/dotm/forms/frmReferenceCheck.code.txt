@@ -1,0 +1,116 @@
+Option Explicit
+
+Private mFullReport As String
+Private mBaseSummary As String
+
+Private Sub UserForm_Initialize()
+    ApplyWordDialogStyle Me
+    LayoutCheckForm
+End Sub
+
+Private Sub UserForm_Activate()
+    On Error Resume Next
+    PickerMakeResizable Me
+    LayoutCheckForm
+End Sub
+
+Private Sub UserForm_Resize()
+    On Error Resume Next
+    LayoutCheckForm
+End Sub
+
+Private Sub LayoutCheckForm()
+    Dim margin As Single
+    Dim buttonTop As Single
+    Dim copyW As Single
+    Dim gap As Single
+    Dim page As MSForms.Page
+    Dim details As Object
+
+    On Error Resume Next
+    If InsideWidth < 260 Or InsideHeight < 180 Then Exit Sub
+    margin = DIALOG_MARGIN
+    copyW = 86
+    gap = 6
+    buttonTop = InsideHeight - margin - DIALOG_BUTTON_HEIGHT
+    lblSummary.Move margin, margin, InsideWidth - 2 * margin, 16
+    mpResults.Move margin, 33, InsideWidth - 2 * margin, buttonTop - 43
+    btnClose.Move InsideWidth - margin - DIALOG_BUTTON_WIDTH, buttonTop, _
+        DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT
+    btnCopy.Move InsideWidth - margin - DIALOG_BUTTON_WIDTH - gap - copyW, buttonTop, _
+        copyW, DIALOG_BUTTON_HEIGHT
+    For Each page In mpResults.Pages
+        Set details = page.Controls("txtDetails")
+        If Not details Is Nothing Then
+            details.Move 8, 8, mpResults.Width - 22, mpResults.Height - 40
+        End If
+    Next page
+End Sub
+
+Public Sub LoadReport(ByVal groups As Variant, ByVal issues As Long, ByVal notes As Long)
+    Dim i As Long
+    Dim firstResult As Long
+    Dim group As Variant
+    Dim page As MSForms.Page
+    Dim details As MSForms.TextBox
+
+    mBaseSummary = "发现 " & CStr(issues) & " 项问题，另有 " & CStr(notes) & " 项未引用提示。"
+    lblSummary.Caption = mBaseSummary
+    mFullReport = mBaseSummary
+    firstResult = -1
+    For i = LBound(groups) To UBound(groups)
+        group = groups(i)
+        If i < mpResults.Pages.Count Then
+            Set page = mpResults.Pages(i)
+        Else
+            Set page = mpResults.Pages.Add
+        End If
+        page.Caption = CStr(group(0)) & " (" & CStr(group(1)) & ")"
+        mFullReport = mFullReport & vbCrLf & vbCrLf & "【" & page.Caption & "】" & vbCrLf & CStr(group(2))
+        Set details = page.Controls.Add("Forms.TextBox.1", "txtDetails")
+        With details
+            .Move 8, 8, mpResults.Width - 22, mpResults.Height - 40
+            .Font.Name = lblSummary.Font.Name
+            .Font.Size = lblSummary.Font.Size
+            .BackColor = vbWindowBackground
+            .ForeColor = vbWindowText
+            .SpecialEffect = fmSpecialEffectFlat
+            .BorderStyle = fmBorderStyleNone
+            .MultiLine = True
+            .WordWrap = True
+            .ScrollBars = fmScrollBarsVertical
+            .Locked = True
+            .Text = CStr(group(2))
+        End With
+        If firstResult < 0 And CLng(group(1)) > 0 Then firstResult = i
+    Next i
+    If firstResult >= 0 Then mpResults.Value = firstResult
+End Sub
+
+Public Property Get FullReportText() As String
+    FullReportText = mFullReport
+End Property
+
+Private Sub btnCopy_Click()
+    Dim tb As MSForms.TextBox
+    On Error GoTo EH
+    ' 使用临时 MSForms.TextBox.Copy 写剪贴板，规避 DataObject.PutInClipboard 在 Windows 10/11 的乱码问题。
+    Set tb = Me.Controls.Add("Forms.TextBox.1", "txtCopyTmp", True)
+    tb.Move -200, -200, 100, 20
+    tb.MultiLine = True
+    tb.Text = mFullReport
+    tb.SelStart = 0
+    tb.SelLength = Len(tb.Text)
+    tb.Copy
+    Me.Controls.Remove "txtCopyTmp"
+    lblSummary.Caption = mBaseSummary & "（已复制到剪贴板）"
+    Exit Sub
+EH:
+    On Error Resume Next
+    Me.Controls.Remove "txtCopyTmp"
+    lblSummary.Caption = mBaseSummary & "（复制失败，请在下方文本框手动复制）"
+End Sub
+
+Private Sub btnClose_Click()
+    Unload Me
+End Sub
